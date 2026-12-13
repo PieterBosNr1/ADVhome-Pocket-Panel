@@ -1,5 +1,6 @@
 #include "RoomsPortal.h"
 #include <ArduinoJson.h>
+#include <memory>
 
 static const char kEditorHtml[] PROGMEM = R"rawliteral(<!DOCTYPE html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -76,14 +77,15 @@ async function load(){
 load();
 </script></body></html>)rawliteral";
 
-RoomsPortal::RoomsPortal(RoomsConfig& rooms, EntityManager& entities)
-    : _rooms(rooms), _entities(entities), _server(80) {}
+RoomsPortal::RoomsPortal(RoomsConfig& rooms, EntityManager& entities, DisplayManager& display)
+    : _rooms(rooms), _entities(entities), _display(display), _server(80) {}
 
 void RoomsPortal::begin() {
     _server.on("/", HTTP_GET, [this]() { handleRoot(); });
     _server.on("/api/entities", HTTP_GET, [this]() { handleEntities(); });
     _server.on("/api/rooms", HTTP_GET, [this]() { handleGetRooms(); });
     _server.on("/api/rooms", HTTP_POST, [this]() { handleSaveRooms(); });
+    _server.on("/screenshot.bmp", HTTP_GET, [this]() { handleScreenshot(); });
     _server.onNotFound([this]() { _server.send(404, "text/plain", "Not found"); });
     _server.begin();
     Serial.println("[Rooms] Editor listening on port 80");
@@ -145,5 +147,40 @@ void RoomsPortal::handleSaveRooms() {
         _server.send(200, "text/plain", "OK");
     } else {
         _server.send(400, "text/plain", error);
+    }
+}
+
+// Streams the last drawn frame as an uncompressed 24-bit BMP, one row at a
+// time (BMP rows run bottom-up), so only one row buffer is ever in RAM.
+void RoomsPortal::handleScreenshot() {
+    M5Canvas* canvas = _display.getCanvas();
+    const int w = canvas->width(), h = canvas->height();
+    const int rowBytes = (w * 3 + 3) & ~3;
+    const uint32_t dataSize = (uint32_t)rowBytes * h;
+    const uint32_t fileSize = 54 + dataSize;
+    uint8_t hdr[54] = {'B', 'M'};
+    auto put32 = [&](int off, uint32_t v) { for (int i = 0; i < 4; i++) hdr[off + i] = (v >> (8 * i)) & 0xFF; };
+    put32(2, fileSize);
+    put32(10, 54);       // pixel data offset
+    put32(14, 40);       // BITMAPINFOHEADER size
+    put32(18, w);
+    put32(22, h);
+    hdr[26] = 1;         // planes
+    hdr[28] = 24;        // bits per pixel
+    put32(34, dataSize);
+
+    _server.setContentLength(fileSize);
+    _server.send(200, "image/bmp", "");
+    _server.sendContent((const char*)hdr, sizeof(hdr));
+    std::unique_ptr<uint8_t[]> row(new uint8_t[rowBytes]());
+    for (int y = h - 1; y >= 0; y--) {
+        for (int x = 0; x < w; x++) {
+            uint16_t c = canvas->readPixel(x, y);
+            uint8_t r = (c >> 11) & 0x1F, g = (c >> 5) & 0x3F, b = c & 0x1F;
+            row[x * 3 + 0] = (b << 3) | (b >> 2);
+            row[x * 3 + 1] = (g << 2) | (g >> 4);
+            row[x * 3 + 2] = (r << 3) | (r >> 2);
+        }
+        _server.sendContent((const char*)row.get(), rowBytes);
     }
 }

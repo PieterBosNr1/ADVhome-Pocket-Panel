@@ -43,6 +43,7 @@ public:
 private:
     KeyboardManager _keyboard;
     DisplayManager _display;
+    void dumpScreenshot();
     WifiConnectionManager _wifi;
     ConfigManager _config;
     EntityManager _entityManager;

@@ -13,6 +13,10 @@ into rooms, flip through the rooms with the arrow keys, and press one key to swi
 a light, run a scene or start an automation. A small web page lets you choose which
 devices appear in each room and which key controls each one.
 
+![ADVhome Pocket Panel on a Cardputer ADV](docs/screenshot-rooms.png)
+
+*The Rooms screen: one key per device, with its state on the right (captured from the device).*
+
 ## What you need
 
 - **An M5Stack Cardputer ADV.** The original Cardputer should work too, but it has
@@ -112,6 +116,10 @@ The full list of shortcuts for every tab is on the device under
   change the rooms (not your Home Assistant). Only use it on a network you trust.
 - **The upload fails or no device is found.** Try a different USB-C cable (many only
   charge) and a different USB port.
+- **Taking a screenshot.** Open `http://<device-ip>/screenshot.bmp` in a browser
+  to download what the screen shows right now. With the Cardputer on USB, sending
+  the letter `S` over the serial port (115200 baud) prints the screen as hex RGB565
+  rows between `SCREENSHOT 240 135` and `SCREENSHOT END`.
 
 More fixes are in the developer [Troubleshooting](#troubleshooting-1) section below.
 

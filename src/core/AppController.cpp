@@ -27,7 +27,28 @@ void AppController::begin() {
     _redraw = true;
 }
 
+// Sending 'S' over USB serial dumps the last drawn frame as hex RGB565,
+// one line per row, between "SCREENSHOT w h" and "SCREENSHOT END".
+void AppController::dumpScreenshot() {
+    M5Canvas* canvas = _display.getCanvas();
+    const int w = canvas->width(), h = canvas->height();
+    Serial.printf("SCREENSHOT %d %d\n", w, h);
+    char line[240 * 4 + 2];
+    for (int y = 0; y < h; y++) {
+        int n = 0;
+        for (int x = 0; x < w && n < (int)sizeof(line) - 5; x++) {
+            n += snprintf(line + n, 5, "%04X", canvas->readPixel(x, y));
+        }
+        line[n] = 0;
+        Serial.println(line);
+    }
+    Serial.println("SCREENSHOT END");
+}
+
 void AppController::update() {
+    while (Serial.available()) {
+        if (Serial.read() == 'S') dumpScreenshot();
+    }
     _keyboard.update();
     _keyboard.setGoActsAsEnter(!_config.getGoButtonToChat());
     _wifi.update();
@@ -438,7 +459,7 @@ void AppController::updateHAConnected() {
     // The setup portal has released port 80 by now, so the rooms editor can
     // take it for as long as the app runs.
     if (!_roomsPortal && !_setupPortal) {
-        _roomsPortal = new RoomsPortal(_rooms, _entityManager);
+        _roomsPortal = new RoomsPortal(_rooms, _entityManager, _display);
         _roomsPortal->begin();
     }
 
