@@ -65,6 +65,10 @@ void RoomsView::clampRoom() {
     if (_roomIndex < 0) _roomIndex = 0;
 }
 
+void RoomsView::onExit() {
+    _infoOpen = false;  // Tab switches away: don't come back to a stale box
+}
+
 void RoomsView::onEnter() {
     _infoOpen = false;
     clampRoom();
@@ -228,9 +232,18 @@ void RoomsView::drawRooms(DisplayManager& display) {
 
 bool RoomsView::handleInput(KeyboardManager& keyboard) {
     clampRoom();
-    // While the info box is up, the next key press only closes it.
+    // While the info box is up, the next NEW key press only closes it.
+    // Edges only: hasActivity() is also true while a key is merely held, so
+    // the still-held i would close the box on the very next frame.
     if (_infoOpen) {
-        if (keyboard.hasActivity()) { _infoOpen = false; return true; }
+        bool pressed = !keyboard.getNewChars().empty() ||
+            keyboard.wasEnterPressed() || keyboard.wasSpacePressed() ||
+            keyboard.wasBackspacePressed() || keyboard.wasEscPressed() ||
+            keyboard.wasUpPressed() || keyboard.wasDownPressed() ||
+            keyboard.wasLeftPressed() || keyboard.wasRightPressed() ||
+            keyboard.wasPlusPressed() || keyboard.wasMinusPressed() ||
+            keyboard.wasGoPressed();
+        if (pressed) { _infoOpen = false; return true; }
         return false;
     }
     if (!keyboard.isCtrlHeld()) {

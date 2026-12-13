@@ -20,6 +20,7 @@ public:
               std::function<void(const String&, int)> onAdjust);
 
     void onEnter() override;
+    void onExit() override;
     void draw(DisplayManager& display) override;
     bool handleInput(KeyboardManager& keyboard) override;
 
