@@ -5,9 +5,10 @@ static const char* kNamespace = "rooms";
 static const char* kKey = "json";
 static const size_t kMaxJsonBytes = 16 * 1024;
 static const size_t kMaxRooms = 20;
-static const size_t kMaxItemsPerRoom = 36;  // a-z + 0-9
+static const size_t kMaxItemsPerRoom = 35;  // a-z + 0-9, minus the info key
 
 bool RoomsConfig::isBindableKey(char c) {
+    if (c == kInfoKey) return false;
     return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
 }
 
@@ -20,7 +21,7 @@ void RoomsConfig::begin() {
     _prefs.getBytes(kKey, buf.data(), len);
     String error;
     std::vector<Room> parsed;
-    if (parse(String(buf.data()), parsed, error)) {
+    if (parse(String(buf.data()), parsed, error, true)) {
         _rooms = std::move(parsed);
         _revision++;
     } else {
@@ -28,7 +29,7 @@ void RoomsConfig::begin() {
     }
 }
 
-bool RoomsConfig::parse(const String& json, std::vector<Room>& out, String& error) const {
+bool RoomsConfig::parse(const String& json, std::vector<Room>& out, String& error, bool lenient) const {
     JsonDocument doc;
     DeserializationError err = deserializeJson(doc, json);
     if (err) {
@@ -55,7 +56,7 @@ bool RoomsConfig::parse(const String& json, std::vector<Room>& out, String& erro
             return false;
         }
         JsonArray items = r["items"].as<JsonArray>();
-        if (items.size() > kMaxItemsPerRoom) {
+        if (items.size() > kMaxItemsPerRoom + (lenient ? 1 : 0)) {
             error = room.name + ": too many entities";
             return false;
         }
@@ -70,6 +71,15 @@ bool RoomsConfig::parse(const String& json, std::vector<Room>& out, String& erro
             item.label.trim();
             if (item.entityId.isEmpty()) {
                 error = room.name + ": an entry has no entity";
+                return false;
+            }
+            if (item.key == kInfoKey) {
+                if (lenient) {
+                    Serial.println("[Rooms] Dropped " + item.entityId + " in " + room.name +
+                                   ": key i is reserved for the info screen");
+                    continue;
+                }
+                error = room.name + ": i is reserved for the info screen (" + item.entityId + ")";
                 return false;
             }
             if (!isBindableKey(item.key)) {

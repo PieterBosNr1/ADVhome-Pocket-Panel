@@ -18,6 +18,7 @@ const TextPageLine LINES[] = {
     {" Letter/digit Toggle that entity", 1},
     {" Shift+key    Open details", 1},
     {" + and -      Dim/volume last key", 1},
+    {" i            Show web address", 1},
     {" Edit rooms at http://<device-ip>/", 2},
     {"", 1},
     {"Lists (Home and Entities)", 0},

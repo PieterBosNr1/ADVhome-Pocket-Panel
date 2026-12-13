@@ -37,9 +37,12 @@ public:
 
     // Keys that the room screen uses for navigation and therefore can't be bound.
     static bool isBindableKey(char c);
+    static const char kInfoKey = 'i';  // reserved: shows the web address
 
 private:
-    bool parse(const String& json, std::vector<Room>& out, String& error) const;
+    // lenient: drop items on the reserved key (with a warning) instead of
+    // failing, so an older stored config still loads.
+    bool parse(const String& json, std::vector<Room>& out, String& error, bool lenient = false) const;
 
     Preferences _prefs;
     std::vector<Room> _rooms;

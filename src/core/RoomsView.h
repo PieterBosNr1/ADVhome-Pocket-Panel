@@ -25,6 +25,11 @@ public:
 
 private:
     void clampRoom();
+    void drawRooms(DisplayManager& display);
+    void drawInfo(DisplayManager& display);
+
+    // "i" shows the editor's web address; the next key press closes it.
+    bool _infoOpen = false;
 
     RoomsConfig& _rooms;
     EntityManager& _entities;

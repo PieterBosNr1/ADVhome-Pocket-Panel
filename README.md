@@ -77,8 +77,10 @@ The first build downloads its tools and takes a few minutes. When it says
 
 1. The Cardputer connects to Wi-Fi and Home Assistant by itself. It opens on the
    **Rooms** tab.
-2. With no rooms yet, the screen shows a web address such as `http://192.168.1.38/`.
-   Open it on a phone or computer on the same network.
+2. On a phone or computer on the same network, open **http://pocketpanel.local/**.
+   If that doesn't load (some networks and older Android phones don't support
+   `.local` names), press `i` on the Cardputer to see its IP address, such as
+   `http://192.168.1.38/`, and open that instead.
 3. Click **Add room from HA area...** to create a room from one of your Home
    Assistant areas. It is filled with that area's devices and gives each one a key
    (Q, W, E, ...). Remove what you don't need, change keys or labels, or click
@@ -94,11 +96,13 @@ The first build downloads its tools and takes a few minutes. When it says
 | A device's letter or digit | Switch it on or off |
 | Shift + that letter | Open the device's detail screen (Backspace closes it) |
 | `+` and `-` | Dim or change the volume of the device you pressed last (its key turns blue) |
+| `i` | Show the web editor's address; any key closes it |
 | `Tab` | Go to the other tabs: Home, Chat, Entities, Menu |
 
 - **Scenes, scripts and automations** run when you press their key. Pressing an
   automation's key runs it; it never switches the automation off.
 - **Sensors** are shown for information only; their key does nothing.
+- The `i` key is reserved for the info box, so it can't be given to a device.
 - Scripts that need input are left out of the web editor, because one key press
   can't fill them in.
 
@@ -116,7 +120,7 @@ The full list of shortcuts for every tab is on the device under
   change the rooms (not your Home Assistant). Only use it on a network you trust.
 - **The upload fails or no device is found.** Try a different USB-C cable (many only
   charge) and a different USB port.
-- **Taking a screenshot.** Open `http://<device-ip>/screenshot.bmp` in a browser
+- **Taking a screenshot.** Open `http://pocketpanel.local/screenshot.bmp` in a browser
   to download what the screen shows right now. With the Cardputer on USB, sending
   the letter `S` over the serial port (115200 baud) prints the screen as hex RGB565
   rows between `SCREENSHOT 240 135` and `SCREENSHOT END`.

@@ -66,6 +66,7 @@ void RoomsView::clampRoom() {
 }
 
 void RoomsView::onEnter() {
+    _infoOpen = false;
     clampRoom();
 }
 
@@ -91,6 +92,32 @@ static void stateStyle(const Entity& e, const EntityManager& entities, String& t
 }
 
 void RoomsView::draw(DisplayManager& display) {
+    drawRooms(display);
+    if (_infoOpen) drawInfo(display);
+}
+
+// Overlay with the editor's addresses, drawn over the room page.
+void RoomsView::drawInfo(DisplayManager& display) {
+    auto canvas = display.getCanvas();
+    canvas->setFont(kFont);
+    canvas->setTextDatum(top_left);
+    const int lh = canvas->fontHeight() + 3;
+    const int x = 12, y = 26, w = 216, h = 4 * lh + 14;
+    canvas->fillRoundRect(x, y, w, h, 5, TFT_BLACK);
+    canvas->drawRoundRect(x, y, w, h, 5, TFT_CYAN);
+    int ty = y + 7;
+    canvas->setTextColor(TFT_WHITE);
+    canvas->drawString("Edit rooms in your browser:", x + 8, ty); ty += lh;
+    canvas->setTextColor(TFT_CYAN);
+    canvas->drawString("http://pocketpanel.local/", x + 8, ty); ty += lh;
+    String url = _getConfigUrl ? _getConfigUrl() : String("http://<device-ip>/");
+    canvas->drawString(fitText(canvas, url, w - 16), x + 8, ty); ty += lh;
+    canvas->setTextColor(kDimGrey);
+    canvas->drawString("Any key closes this", x + 8, ty);
+    canvas->setFont(&fonts::Font0);
+}
+
+void RoomsView::drawRooms(DisplayManager& display) {
     auto canvas = display.getCanvas();
     clampRoom();
     const auto& rooms = _rooms.rooms();
@@ -116,7 +143,7 @@ void RoomsView::draw(DisplayManager& display) {
         canvas->drawString(fitText(canvas, url, 230), 5, y);
         y += lineH + 4;
         canvas->setTextColor(kDimGrey);
-        drawWrapped(canvas, "Add rooms, pick entities and give each one a key.", 5, y, 230, lineH);
+        drawWrapped(canvas, "Add rooms, pick entities and give each one a key. i = info", 5, y, 230, lineH);
         return;
     }
 
@@ -151,7 +178,7 @@ void RoomsView::draw(DisplayManager& display) {
     if (room.items.empty()) {
         canvas->setTextDatum(top_left);
         canvas->setTextColor(TFT_LIGHTGREY);
-        drawWrapped(canvas, "No entities in this room yet.", 5, kListTop + 6, 230, lineH);
+        drawWrapped(canvas, "No entities in this room yet. Press i for the web address.", 5, kListTop + 6, 230, lineH);
         return;
     }
 
@@ -201,6 +228,16 @@ void RoomsView::draw(DisplayManager& display) {
 
 bool RoomsView::handleInput(KeyboardManager& keyboard) {
     clampRoom();
+    // While the info box is up, the next key press only closes it.
+    if (_infoOpen) {
+        if (keyboard.hasActivity()) { _infoOpen = false; return true; }
+        return false;
+    }
+    if (!keyboard.isCtrlHeld()) {
+        for (char c : keyboard.getNewChars()) {
+            if (tolower((unsigned char)c) == RoomsConfig::kInfoKey) { _infoOpen = true; return true; }
+        }
+    }
     const auto& rooms = _rooms.rooms();
     if (rooms.empty()) return false;
     int count = (int)rooms.size();

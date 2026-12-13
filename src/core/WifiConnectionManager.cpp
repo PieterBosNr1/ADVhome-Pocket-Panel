@@ -1,6 +1,7 @@
 #include "WifiConnectionManager.h"
 
 void WifiConnectionManager::begin() {
+    WiFi.setHostname("pocketpanel");  // must precede mode(); shows in the router's DHCP list
     WiFi.mode(WIFI_STA);
     WiFi.disconnect();
     delay(100);

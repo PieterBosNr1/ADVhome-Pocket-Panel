@@ -1,6 +1,7 @@
 #include "RoomsPortal.h"
 #include <ArduinoJson.h>
 #include <memory>
+#include <ESPmDNS.h>
 
 static const char kEditorHtml[] PROGMEM = R"rawliteral(<!DOCTYPE html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -21,14 +22,16 @@ button:hover{background:#444}button.primary{background:#4CAF50;color:#fff;font-w
 small{color:#888}
 </style></head><body><main>
 <h1>Cardputer rooms</h1>
-<p class="sub">Each room is one page on the Cardputer. Use the arrow keys to switch rooms, and press an entity's key to toggle it.</p>
+<p class="sub">Each room is one page on the Cardputer. Use the arrow keys to switch rooms, and press an entity's key to toggle it. The i key is reserved: it shows this page's address.</p>
 <div id="rooms"></div>
 <datalist id="ents"></datalist>
 <div id="msg"></div>
 <div class="bar"><button onclick="addRoom()">+ Room</button><select id="areas" style="width:auto" onchange="addArea(this)"></select><span style="flex:1"></span><button class="primary" onclick="save()">Save to Cardputer</button></div>
 </main>
 <script>
-const ORDER='qwertyuiopasdfghjklzxcvbnm1234567890';
+const ORDER='qwertyuopasdfghjklzxcvbnm1234567890';  // no i: reserved for the info screen
+const okKey=k=>/^[a-z0-9]$/.test(k)&&k!=='i';
+const keyTip=k=>k==='i'?' title="i is reserved for the info screen"':'';
 let rooms=[],ents={};
 const $=s=>document.querySelector(s);
 function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
@@ -41,7 +44,7 @@ function render(){
    <button class="del" onclick="if(confirm('Delete room?')){rooms.splice(${ri},1);render()}">&#10005;</button></div>
    ${r.items.length?'<div class="item hdr"><span>Key</span><span>Entity</span><span>Label (optional)</span><span></span></div>':''}
    ${r.items.map((it,ii)=>{const e=ents[it.entity];const dup=r.items.filter(x=>x.key===it.key).length>1;
-    return `<div class="item"><input class="key${dup||!/^[a-z0-9]$/.test(it.key)?' bad':''}" maxlength="1" value="${esc(it.key)}" oninput="setKey(${ri},${ii},this)">
+    return `<div class="item"><input class="key${dup||!okKey(it.key)?' bad':''}"${keyTip(it.key)} maxlength="1" value="${esc(it.key)}" oninput="setKey(${ri},${ii},this)">
      <div><input list="ents" value="${esc(it.entity)}" placeholder="Search entity..." onchange="rooms[${ri}].items[${ii}].entity=this.value.trim();render()">
      <small>${e?[e.name,e.area,e.state].filter(Boolean).map(esc).join(' &middot; '):(it.entity?'not loaded on device':'')}</small></div>
      <input value="${esc(it.label)}" placeholder="${e?esc(e.name):''}" oninput="rooms[${ri}].items[${ii}].label=this.value">
@@ -49,7 +52,7 @@ function render(){
    <button onclick="addItem(${ri})">+ Entity</button></div>`).join('')||'<p class="sub">No rooms yet. Click "+ Room" to add one.</p>';
 }
 function setKey(ri,ii,el){el.value=el.value.toLowerCase();rooms[ri].items[ii].key=el.value;
-  const r=rooms[ri];const dup=r.items.filter(x=>x.key===el.value).length>1;el.classList.toggle('bad',dup||!/^[a-z0-9]$/.test(el.value))}
+  const r=rooms[ri];const dup=r.items.filter(x=>x.key===el.value).length>1;el.classList.toggle('bad',dup||!okKey(el.value));el.title=el.value==='i'?'i is reserved for the info screen':''}
 function addRoom(){rooms.push({name:'Room '+(rooms.length+1),items:[]});render()}
 function addArea(sel){const a=sel.value;sel.value='';if(!a)return;
   const r={name:a,items:[]};
@@ -89,6 +92,13 @@ void RoomsPortal::begin() {
     _server.onNotFound([this]() { _server.send(404, "text/plain", "Not found"); });
     _server.begin();
     Serial.println("[Rooms] Editor listening on port 80");
+    // RoomsPortal is created once per boot, so mDNS starts only once.
+    if (MDNS.begin("pocketpanel")) {
+        MDNS.addService("http", "tcp", 80);
+        Serial.println("[Rooms] mDNS: http://pocketpanel.local/");
+    } else {
+        Serial.println("[Rooms] mDNS failed to start; use the IP address");
+    }
 }
 
 void RoomsPortal::update() {
