@@ -1,8 +1,131 @@
-# ADVhome
+# ADVhome Pocket Panel
+
+**This is a fork of [ADVhome](https://github.com/timpeq/ADVhome) by Tim Pequignot
+(timpeq), released under the MIT License.** All credit for the base firmware goes to
+him. This fork adds the Rooms screen and its web editor, a settings file so nothing
+has to be typed on the device, and some fixes. Everything from ADVhome (Home,
+Entities, Chat and Menu tabs) is still there. Like upstream, this fork was written
+with AI assistance (Claude Code).
+
+A pocket control panel for [Home Assistant](https://www.home-assistant.io/) on the
+[M5Stack Cardputer](https://docs.m5stack.com/en/core/Cardputer). Group your devices
+into rooms, flip through the rooms with the arrow keys, and press one key to switch
+a light, run a scene or start an automation. A small web page lets you choose which
+devices appear in each room and which key controls each one.
+
+## What you need
+
+- **An M5Stack Cardputer ADV.** The original Cardputer should work too, but it has
+  not been tested.
+- **A USB-C cable that carries data**, not just power.
+- **Home Assistant** on your home network.
+- **A computer** (Mac, Windows or Linux) to install the firmware.
+
+## Install it
+
+### 1. Install PlatformIO
+
+PlatformIO is the free tool that builds the firmware and copies it to the Cardputer.
+Pick one:
+
+- **Easiest:** install [Visual Studio Code](https://code.visualstudio.com/), then the
+  *PlatformIO IDE* extension from its Extensions panel. Use VS Code's built-in
+  terminal for the commands below.
+- **On a Mac with Homebrew:** run `brew install platformio` in Terminal.
+
+### 2. Download this project
+
+Click **Code > Download ZIP** at the top of this page and unzip it, or use
+`git clone`. Open a terminal in the project folder.
+
+### 3. Put in your Wi-Fi and Home Assistant details
+
+1. Copy `src/secrets.example.h` to `src/secrets.h`.
+2. Open `src/secrets.h` and fill in:
+   - `SECRET_WIFI_SSID` and `SECRET_WIFI_PASSWORD`: your Wi-Fi name and password
+     (2.4 GHz network).
+   - `SECRET_HA_URL`: the address you use to open Home Assistant, for example
+     `http://homeassistant.local:8123` or `http://192.168.1.10:8123`.
+   - `SECRET_HA_TOKEN`: a long-lived access token. In Home Assistant, click your
+     name (bottom left) > **Security** > **Long-lived access tokens** >
+     **Create token**, give it a name like "Cardputer" and copy it.
+
+`src/secrets.h` stays on your computer: it is listed in `.gitignore`, so it is never
+uploaded. You can also leave the values empty and enter Wi-Fi and Home Assistant on
+the device itself the first time it starts.
+
+### 4. Copy the firmware to the Cardputer
+
+Plug the Cardputer into your computer and run:
+
+```sh
+pio run -t upload
+```
+
+The first build downloads its tools and takes a few minutes. When it says
+`SUCCESS`, the Cardputer restarts into ADVhome Pocket Panel.
+
+> **Using M5Launcher?** `pio run -t upload` replaces everything on the Cardputer,
+> including M5Launcher and any other firmware. To keep them, use the `deploy`
+> command described under [M5Launcher deployment](#m5launcher-deployment) instead.
+
+## First use
+
+1. The Cardputer connects to Wi-Fi and Home Assistant by itself. It opens on the
+   **Rooms** tab.
+2. With no rooms yet, the screen shows a web address such as `http://192.168.1.38/`.
+   Open it on a phone or computer on the same network.
+3. Click **Add room from HA area...** to create a room from one of your Home
+   Assistant areas. It is filled with that area's devices and gives each one a key
+   (Q, W, E, ...). Remove what you don't need, change keys or labels, or click
+   **+ Room** to build a room by hand.
+4. Click **Save to Cardputer**. The rooms appear on the device straight away.
+
+## Keys on the Rooms screen
+
+| Key | What it does |
+| --- | --- |
+| `,` and `/` (left / right) | Previous / next room |
+| `;` and `.` (up / down) | Scroll a room that has more devices than fit |
+| A device's letter or digit | Switch it on or off |
+| Shift + that letter | Open the device's detail screen (Backspace closes it) |
+| `+` and `-` | Dim or change the volume of the device you pressed last (its key turns blue) |
+| `Tab` | Go to the other tabs: Home, Chat, Entities, Menu |
+
+- **Scenes, scripts and automations** run when you press their key. Pressing an
+  automation's key runs it; it never switches the automation off.
+- **Sensors** are shown for information only; their key does nothing.
+- Scripts that need input are left out of the web editor, because one key press
+  can't fill them in.
+
+The full list of shortcuts for every tab is on the device under
+**Menu > Help & Shortcuts**.
+
+## Troubleshooting
+
+- **It doesn't connect to Home Assistant.** Check `SECRET_HA_URL` (including
+  `http://` and the port, usually `:8123`) and that the token was copied completely.
+  Then run `pio run -t upload` again.
+- **The screen showed up sideways (portrait).** This was caused by a change in a
+  newer version of the display library and is fixed in this version.
+- **The web editor has no password.** Anyone on your home network can open it and
+  change the rooms (not your Home Assistant). Only use it on a network you trust.
+- **The upload fails or no device is found.** Try a different USB-C cable (many only
+  charge) and a different USB port.
+
+More fixes are in the developer [Troubleshooting](#troubleshooting-1) section below.
+
+## For developers
+
+Everything below is the original ADVhome documentation, kept for reference. It
+covers features, building, flashing, the power ladder and the project layout in
+detail. Where it says "ADVhome", it means this fork too. Internal names such as the
+`advhom` launcher slot and the settings namespace are unchanged, so existing
+installs and the `deploy` script keep working.
 
 ADVhome is an M5Stack Cardputer firmware for monitoring and controlling Home Assistant entities from a compact, keyboard-driven interface.
 
-## Features
+### Features
 
 - Wi-Fi network scanning and on-device credential entry
 - Home Assistant connection over the WebSocket API
@@ -15,7 +138,7 @@ ADVhome is an M5Stack Cardputer firmware for monitoring and controlling Home Ass
 - Connection diagnostics, including device IP and Home Assistant version
 - Persistent Wi-Fi, Home Assistant, favorites, and UI settings in ESP32 Preferences
 
-## Hardware
+### Hardware
 
 - An M5Stack Cardputer, either the ADV or the original
 - USB-C cable for building and flashing
@@ -25,7 +148,7 @@ ADVhome is an M5Stack Cardputer firmware for monitoring and controlling Home Ass
 The PlatformIO target is `m5stack-stamps3`, the StampS3 module inside the
 Cardputer, and uses the Arduino framework with an 8 MB flash partition layout.
 
-### Cardputer ADV and original Cardputer
+#### Cardputer ADV and original Cardputer
 
 The name is a name, not a hardware requirement. ADVhome was written on and is
 tested on a **Cardputer ADV**, but almost nothing in it is specific to that
@@ -70,9 +193,9 @@ the first to run it on an original, and reporting back:
 Bug reports from an original Cardputer are welcome and are the only way these
 stop being caveats.
 
-## Development setup
+### Development setup
 
-### Nix
+#### Nix
 
 The repository includes a Nix flake that provides PlatformIO, Python with `pyserial`, and a `deploy` helper.
 
@@ -83,7 +206,7 @@ pio run
 
 The shell prints the available build and deployment commands when it starts.
 
-### PlatformIO directly
+#### PlatformIO directly
 
 Install PlatformIO and build the project with:
 
@@ -98,9 +221,9 @@ Dependencies are declared in `platformio.ini` and are installed by PlatformIO, i
 - ArduinoJson
 - WebSockets
 
-## Flashing
+### Flashing
 
-### Full firmware image
+#### Full firmware image
 
 A normal build produces the application firmware and, through the post-build script, a merged image:
 
@@ -117,7 +240,7 @@ multi-slot table and makes every other firmware on the device unreachable. The
 merged image is for a Cardputer dedicated to ADVhome. For a shared device, use
 `deploy`, which only writes the app slot.
 
-### M5Launcher deployment
+#### M5Launcher deployment
 
 The Nix shell provides a deployment helper for the configured M5Launcher slot:
 
@@ -159,7 +282,7 @@ There is no `ptable.bin` checked in: the table changes whenever M5Launcher
 installs or removes a firmware, so a committed copy would go stale immediately.
 Run `ptable` to see what is actually on the device.
 
-## First boot
+### First boot
 
 1. Flash the firmware and reset the Cardputer.
 2. ADVhome scans for nearby Wi-Fi networks.
@@ -191,7 +314,7 @@ token included, so HTTPS protects less than it appears to.
 
 Create the long-lived access token in Home Assistant from your user profile page. The URL and token are stored in the device's local Preferences storage.
 
-## Controls
+### Controls
 
 The full list lives on the device under **Menu > Help & Shortcuts**. In summary:
 
@@ -238,7 +361,7 @@ button in Chat to stream a voice request to the Assist pipeline; release it to
 finish recording. Voice input is experimental and currently displays the
 transcript and agent response as text.
 
-### Voice roadmap
+#### Voice roadmap
 
 **This shipped on 2026-09-07.** Push-to-talk capture and spoken replies both
 work; the estimate below is left in place because it was wrong by a wide margin
@@ -266,7 +389,7 @@ The original estimate, from before any of it was attempted:
 
 A text Chat fallback remains available and can be used without voice.
 
-## Menu
+### Menu
 
 The rightmost tab is the Menu, drawn as a hamburger icon. It shows the app name
 and the build's git revision, and opens three pages:
@@ -300,7 +423,7 @@ itself after a few seconds. Because credentials are read only at startup, either
 action clears the relevant keys and restarts the device, which then re-enters
 Wi-Fi selection or the browser setup portal as appropriate.
 
-## Power management
+### Power management
 
 Four timeouts in **Menu > Settings** form a ladder, each handing off to the next
 when the device stays idle:
@@ -339,7 +462,7 @@ Only` sidesteps it.
 None of these levels have been measured with a meter; they are reasoned from the
 ESP32-S3 datasheet and the M5Unified driver source. See `TODO.md`.
 
-## Recovering a stranded device
+### Recovering a stranded device
 
 If the saved network has gone away or the Home Assistant URL is wrong, the device
 would otherwise retry forever with no way into its own settings. The connecting
@@ -351,7 +474,7 @@ and reconnecting screens accept:
 On the initial Wi-Fi connecting screen, `ESC` returns to the network list
 directly without a restart.
 
-## Project layout
+### Project layout
 
 ```text
 src/main.cpp                 Arduino setup and main loop
@@ -377,25 +500,25 @@ platformio.ini                PlatformIO target and dependencies
 flake.nix                     Reproducible Nix development shell and deploy helper
 ```
 
-## Troubleshooting
+### Troubleshooting
 
-### No Wi-Fi networks appear
+#### No Wi-Fi networks appear
 
 Confirm that the device is within range and that the network is visible to the Cardputer. Reset the device to retry the scan.
 
-### Wi-Fi credentials are rejected
+#### Wi-Fi credentials are rejected
 
 ADVhome clears the saved Wi-Fi credentials after a failed connection. Check the password and select the network again.
 
-### The setup page does not open
+#### The setup page does not open
 
 Use the IP address shown on the Cardputer, and ensure the browser device is on the same network. The setup server listens on HTTP port 80.
 
-### Home Assistant does not connect
+#### Home Assistant does not connect
 
 Check that the URL includes the correct host and port, that Home Assistant is reachable from the device, and that the token is valid. An invalid token is cleared and must be entered again.
 
-### Serial output
+#### Serial output
 
 USB CDC is enabled at boot by the PlatformIO configuration. Use PlatformIO's monitor command while the device is connected:
 
@@ -405,7 +528,7 @@ pio device monitor
 
 Serial logs include Wi-Fi and Home Assistant connection status.
 
-### Reporting a bug
+#### Reporting a bug
 
 Open an issue with the
 [bug report form](https://github.com/timpeq/ADVhome/issues/new?template=bug_report.yml).
@@ -414,7 +537,7 @@ whether ADVhome runs under M5Launcher, and what the Cardputer showed next to wha
 Home Assistant shows. For a crash or an unexpected reboot, the serial output is
 the most useful thing you can attach.
 
-## License
+### License
 
 ADVhome is released under the [MIT License](LICENSE).
 
@@ -422,7 +545,7 @@ The firmware statically links `arduinoWebSockets` and the Arduino ESP32 core, bo
 LGPL-2.1. If you redistribute a prebuilt binary on its own, pair it with a link to
 the source at that revision. See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
-## Credits
+### Credits
 
 ADVhome is a thin layer on top of work done by other people:
 
