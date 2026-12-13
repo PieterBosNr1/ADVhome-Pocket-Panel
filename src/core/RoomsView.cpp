@@ -2,13 +2,14 @@
 
 // Larger, smooth font for readability; the rest of the app keeps the 6x8
 // bitmap font, which draw() restores before returning.
-static const lgfx::IFont* const kFont = &fonts::DejaVu12;
+static const lgfx::IFont* const kFont = &fonts::DejaVu12;     // header, messages
+static const lgfx::IFont* const kRowFont = &fonts::DejaVu18;  // item rows, ~2x the 6x8 font
 static const int kTabBarH = 16;     // drawn by TabController
 static const int kHeaderTop = kTabBarH;
 static const int kHeaderH = 18;
 static const int kListTop = kHeaderTop + kHeaderH + 1;  // 35
-static const int kRowH = 16;
-static const int kVisibleRows = 6;  // (135 - kListTop) / kRowH
+static const int kRowH = 24;
+static const int kVisibleRows = 4;  // (135 - kListTop) / kRowH
 static const int kStateRight = 236;
 static const uint16_t kDimGrey = 0x6B6D;
 
@@ -83,7 +84,7 @@ static void stateStyle(const Entity& e, const EntityManager& entities, String& t
     if (e.domain == "light" && s == "on") {
         LightState light;
         if (entities.getLightState(e.id, light) && light.dimmable && light.brightness > 0) {
-            text = "on " + String(light.percent()) + "%";
+            text = String(light.percent()) + "%";
         }
     }
     if (text.length() > 9) text = text.substring(0, 9);
@@ -154,6 +155,7 @@ void RoomsView::draw(DisplayManager& display) {
         return;
     }
 
+    canvas->setFont(kRowFont);
     bool flashing = millis() < _flashUntil;
     for (int row = 0; row < kVisibleRows; row++) {
         int idx = _scroll + row;
@@ -167,11 +169,11 @@ void RoomsView::draw(DisplayManager& display) {
         }
 
         // Key badge; blue on the last-pressed row (what + and - adjust).
-        canvas->fillRoundRect(2, y, 16, 15, 3, idx == _lastRow ? TFT_BLUE : TFT_DARKGREY);
+        canvas->fillRoundRect(2, y + 2, 21, 20, 4, idx == _lastRow ? TFT_BLUE : TFT_DARKGREY);
         canvas->setTextDatum(middle_center);
         canvas->setTextColor(TFT_WHITE);
         char keyStr[2] = {(char)toupper((unsigned char)item.key), 0};
-        canvas->drawString(keyStr, 10, cy);
+        canvas->drawString(keyStr, 13, cy + 1);
 
         auto it = _entities.getEntitiesMap().find(item.entityId);
         String label;
@@ -193,7 +195,7 @@ void RoomsView::draw(DisplayManager& display) {
 
         canvas->setTextDatum(middle_left);
         canvas->setTextColor(TFT_WHITE);
-        canvas->drawString(fitText(canvas, label, stateLeft - 6 - 23), 23, cy);
+        canvas->drawString(fitText(canvas, label, stateLeft - 6 - 28), 28, cy);
     }
 }
 
