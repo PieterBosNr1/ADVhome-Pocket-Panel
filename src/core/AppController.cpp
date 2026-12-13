@@ -27,7 +27,7 @@ void AppController::begin() {
     _redraw = true;
 }
 
-// Sending 'S' over USB serial dumps the last drawn frame as hex RGB565,
+// Serial commands: 'I' opens the Rooms info box. Sending 'S' over USB serial dumps the last drawn frame as hex RGB565,
 // one line per row, between "SCREENSHOT w h" and "SCREENSHOT END".
 void AppController::dumpScreenshot() {
     M5Canvas* canvas = _display.getCanvas();
@@ -47,7 +47,10 @@ void AppController::dumpScreenshot() {
 
 void AppController::update() {
     while (Serial.available()) {
-        if (Serial.read() == 'S') dumpScreenshot();
+        int c = Serial.read();
+        if (c == 'S') dumpScreenshot();
+        // 'I' opens the Rooms info box, so it can be captured without a keypress.
+        else if (c == 'I' && _roomsView) { _roomsView->showInfo(); _redraw = true; }
     }
     _keyboard.update();
     _keyboard.setGoActsAsEnter(!_config.getGoButtonToChat());
@@ -341,7 +344,11 @@ void AppController::buildViews() {
     };
 
     _roomsView = new RoomsView(_rooms, _entityManager, onRoomKey, [this]() -> String {
+#ifdef SCREENSHOT_DEMO_IP
+        return String("http://192.168.x.x/");  // demo builds only, for README screenshots
+#else
         return String("http://") + _wifi.getIPAddress() + "/";
+#endif
     },
     [onSelect](const String& id) { onSelect(id); },
     [onAdjust](const String& id, int dir) { onAdjust(id, dir); });

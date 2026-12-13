@@ -21,6 +21,7 @@ public:
 
     void onEnter() override;
     void onExit() override;
+    void showInfo() { _infoOpen = true; }
     void draw(DisplayManager& display) override;
     bool handleInput(KeyboardManager& keyboard) override;
 

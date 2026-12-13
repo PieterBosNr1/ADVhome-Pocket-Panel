@@ -81,6 +81,10 @@ The first build downloads its tools and takes a few minutes. When it says
    If that doesn't load (some networks and older Android phones don't support
    `.local` names), press `i` on the Cardputer to see its IP address, such as
    `http://192.168.1.38/`, and open that instead.
+
+   ![Info box showing the editor address](docs/screenshot-info.png)
+
+   *Press i to see where to open the room editor.*
 3. Click **Add room from HA area...** to create a room from one of your Home
    Assistant areas. It is filled with that area's devices and gives each one a key
    (Q, W, E, ...). Remove what you don't need, change keys or labels, or click
