@@ -18,8 +18,17 @@ void setup() {
     auto cfg = M5.config();
     M5Cardputer.begin(cfg, true);
 
-    // Setting rotation is required for Cardputer Display
+    // The UI is laid out for a 240x135 landscape screen. Older M5GFX builds
+    // gave landscape at rotation 1; M5GFX 0.3.x moved the Cardputer panel's
+    // rotation offset to 1, so rotation 1 is now portrait and rotation 0 is the
+    // same landscape orientation. Pick whichever one is actually landscape.
     M5Cardputer.Display.setRotation(1);
+    if (M5Cardputer.Display.width() < M5Cardputer.Display.height()) {
+        M5Cardputer.Display.setRotation(0);
+    }
+    Serial.printf("[Display] board=%d %dx%d rot=%d\n", (int)M5.getBoard(),
+                  M5Cardputer.Display.width(), M5Cardputer.Display.height(),
+                  M5Cardputer.Display.getRotation());
 
     Serial.println("ADVhome Starting...");
 

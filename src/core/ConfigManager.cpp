@@ -1,11 +1,55 @@
 #include "ConfigManager.h"
 #include <algorithm>
 
+// Optional build-time credentials; see src/secrets.example.h.
+#if __has_include("../secrets.h")
+#include "../secrets.h"
+#endif
+#ifndef SECRET_WIFI_SSID
+#define SECRET_WIFI_SSID ""
+#endif
+#ifndef SECRET_WIFI_PASSWORD
+#define SECRET_WIFI_PASSWORD ""
+#endif
+#ifndef SECRET_HA_URL
+#define SECRET_HA_URL ""
+#endif
+#ifndef SECRET_HA_TOKEN
+#define SECRET_HA_TOKEN ""
+#endif
+
 ConfigManager::ConfigManager() {}
 
 void ConfigManager::begin() {
     _prefs.begin("advhome", false);
+    applyBuildSecrets();
     reloadPowerSettingsCache();
+}
+
+// Writes a non-empty build-time value into NVS, but only when it differs from
+// what is stored, so an unchanged secrets.h costs no flash write on boot.
+void ConfigManager::applySecret(const char* key, const String& value) {
+    if (value.isEmpty()) return;
+    if (_prefs.isKey(key) && _prefs.getString(key, "") == value) return;
+    _prefs.putString(key, value);
+}
+
+void ConfigManager::applyBuildSecrets() {
+    const String ssid = SECRET_WIFI_SSID;
+    if (!ssid.isEmpty()) {
+        applySecret("wifi_ssid", ssid);
+        // An open network has no password, so with an SSID given the password
+        // is taken as-is, even when empty.
+        const String pass = SECRET_WIFI_PASSWORD;
+        if (!_prefs.isKey("wifi_pass") || _prefs.getString("wifi_pass", "") != pass) {
+            _prefs.putString("wifi_pass", pass);
+        }
+    }
+
+    String url = SECRET_HA_URL;
+    if (url.endsWith("/")) url = url.substring(0, url.length() - 1);
+    applySecret("ha_url", url);
+    applySecret("ha_token", SECRET_HA_TOKEN);
 }
 
 void ConfigManager::reloadPowerSettingsCache() {

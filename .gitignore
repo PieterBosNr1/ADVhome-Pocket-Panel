@@ -5,3 +5,6 @@
 *.elf
 logs/
 __pycache__/
+
+# Local build-time credentials (see src/secrets.example.h)
+src/secrets.h

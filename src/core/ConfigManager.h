@@ -128,6 +128,10 @@ public:
 private:
     Preferences _prefs;
 
+    // Applies non-empty values from the optional src/secrets.h at boot.
+    void applyBuildSecrets();
+    void applySecret(const char* key, const String& value);
+
     void loadFavorites();
     void saveFavorites();
     std::vector<String> _favorites;
