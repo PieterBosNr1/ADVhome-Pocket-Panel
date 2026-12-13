@@ -147,6 +147,8 @@ private:
     void decideInitialStatesObject();
     void parseInitialStatesObject();
     void finishInitialStates(const char* why);
+    void loadScriptFields();
+    void loadAreas();
     bool applyEntityState(const String& entity_id, JsonVariantConst stateObj);
 
     void webSocketEvent(WStype_t type, uint8_t * payload, size_t length);

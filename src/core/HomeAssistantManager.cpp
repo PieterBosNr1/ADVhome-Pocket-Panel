@@ -1193,6 +1193,150 @@ void HomeAssistantManager::finishInitialStates(const char* why) {
     _statesStream = nullptr;
     _statesObj = String();
     _statesPhase = StatesPhase::Done;
+    // Same HTTP phase, before the websocket opens: over HTTPS only one TLS
+    // session fits in RAM at a time.
+    loadScriptFields();
+    loadAreas();
+}
+
+// Asks HA to render a template listing each area ("#Name") followed by its
+// entity ids, one per line, and records the area of every entity we keep.
+// area_entities() includes entities that inherit their device's area. Read
+// line by line from the stream; any failure logs and leaves areas empty.
+void HomeAssistantManager::loadAreas() {
+    String url = _config.getHAUrl();
+    if (url.endsWith("/")) url = url.substring(0, url.length() - 1);
+    url += "/api/template";
+
+    uint32_t start = millis();
+    HTTPClient http;
+    WiFiClient plain;
+    WiFiClientSecure secure;
+    if (url.startsWith("https")) {
+        secure.setInsecure();
+        http.begin(secure, url);
+    } else {
+        http.begin(plain, url);
+    }
+    http.useHTTP10(true);
+    http.setTimeout(5000);
+    http.addHeader("Authorization", "Bearer " + _config.getHAToken());
+    http.addHeader("Content-Type", "application/json");
+
+    static const char kBody[] =
+        "{\"template\":\"{%- for a in areas() -%}#{{ area_name(a) }}\\n"
+        "{% for e in area_entities(a) %}{{ e }}\\n{% endfor -%}{%- endfor -%}#$\"}";
+    int code = http.POST(String(kBody));
+    if (code != HTTP_CODE_OK) {
+        Serial.println("[HA] Areas POST failed: HTTP " + String(code) + "; continuing without areas");
+        http.end();
+        return;
+    }
+
+    _entityManager.clearAreas();
+    // HA trims the rendered text, so the template ends with a "#$" marker
+    // line: reading stops on it instead of waiting out a timeout.
+    WiFiClient* client = http.getStreamPtr();
+    int current = -1;
+    unsigned mapped = 0;
+    bool done = false;
+    String line;
+    uint32_t deadline = millis() + 8000;
+    while (client && !done && millis() < deadline) {
+        if (!client->available()) {
+            if (!client->connected()) break;
+            delay(1);
+            continue;
+        }
+        char c = (char)client->read();
+        if (c != '\n' && c != '\r') {
+            if (line.length() < 128) line += c;
+            if (line == "#$") done = true;
+            continue;
+        }
+        line.trim();
+        if (line.length() > 1 && line[0] == '#') {
+            current = _entityManager.addArea(line.substring(1));
+        } else if (!line.isEmpty() && current >= 0 && _entityManager.setEntityArea(line, current)) {
+            mapped++;
+        }
+        line = "";
+    }
+    http.end();
+    Serial.printf("[HA] areas: %u areas, %u entities mapped, %lu ms, free heap=%u\n",
+                  (unsigned)_entityManager.areaCount(), mapped,
+                  (unsigned long)(millis() - start), ESP.getFreeHeap());
+}
+
+// Marks scripts that have a required field, so the rooms editor can hide
+// them. HA's state attributes don't say this; only the service registry
+// (GET /api/services) lists script fields. The response covers every domain
+// and can be large, so each domain object is parsed on its own from the
+// stream, with a filter that keeps only the "required" flags. Any failure
+// just logs and leaves all scripts visible.
+void HomeAssistantManager::loadScriptFields() {
+    String url = _config.getHAUrl();
+    if (url.endsWith("/")) url = url.substring(0, url.length() - 1);
+    url += "/api/services";
+
+    uint32_t start = millis();
+    HTTPClient http;
+    WiFiClient plain;
+    WiFiClientSecure secure;
+    if (url.startsWith("https")) {
+        secure.setInsecure();
+        http.begin(secure, url);
+    } else {
+        http.begin(plain, url);
+    }
+    http.useHTTP10(true); // no chunked encoding, so the body can be streamed raw
+    http.setTimeout(5000);
+    http.addHeader("Authorization", "Bearer " + _config.getHAToken());
+
+    int code = http.GET();
+    if (code != HTTP_CODE_OK) {
+        Serial.println("[HA] Services GET failed: HTTP " + String(code) + "; showing all scripts");
+        http.end();
+        return;
+    }
+
+    Stream& stream = http.getStream();
+    stream.setTimeout(3000);
+    JsonDocument filter;
+    filter["domain"] = true;
+    filter["services"]["*"]["fields"]["*"]["required"] = true;
+
+    _entityManager.clearNeedsInput();
+    unsigned domains = 0, scripts = 0, withFields = 0;
+    bool ok = stream.find("[");
+    while (ok) {
+        JsonDocument doc;
+        DeserializationError err = deserializeJson(doc, stream, DeserializationOption::Filter(filter));
+        if (err) { ok = false; break; }
+        domains++;
+        if (doc["domain"] == "script") {
+            for (JsonPairConst svc : doc["services"].as<JsonObjectConst>()) {
+                scripts++;
+                if (svc.value()["fields"].as<JsonObjectConst>().size() > 0) withFields++;
+                for (JsonPairConst field : svc.value()["fields"].as<JsonObjectConst>()) {
+                    if (field.value()["required"] | false) {
+                        _entityManager.markNeedsInput(String("script.") + svc.key().c_str());
+                        break;
+                    }
+                }
+            }
+        }
+        // Next element, or the end of the array.
+        int c;
+        do { c = stream.read(); } while (c == ' ' || c == '\n' || c == '\r' || c == '\t');
+        if (c != ',') break;
+    }
+    http.end();
+    if (!ok) Serial.println("[HA] Services parse failed; scripts may show that need input");
+    Serial.printf("[HA] %u scripts need input; hidden from rooms editor "
+                  "(%u domains, %u script services, %u with fields, %lu ms, free heap=%u)\n",
+                  (unsigned)_entityManager.needsInputCount(), domains, scripts, withFields,
+                  (unsigned long)(millis() - start), ESP.getFreeHeap());
 }
 
 void HomeAssistantManager::setClimateTemperature(const String& entity_id, float temp) {

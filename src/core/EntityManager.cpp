@@ -111,3 +111,27 @@ bool EntityManager::getClimateState(const String& id, ClimateState& state) const
     }
     return false;
 }
+
+void EntityManager::clearAreas() {
+    _areaNames.clear();
+    for (auto& kv : _entities) kv.second.area = 0xFF;
+}
+
+int EntityManager::addArea(const String& name) {
+    if (_areaNames.size() >= 0xFF) return -1;
+    _areaNames.push_back(name);
+    return (int)_areaNames.size() - 1;
+}
+
+bool EntityManager::setEntityArea(const String& id, int area) {
+    auto it = _entities.find(id);
+    if (it == _entities.end() || area < 0) return false;
+    it->second.area = (uint8_t)area;
+    return true;
+}
+
+String EntityManager::areaOf(const String& id) const {
+    auto it = _entities.find(id);
+    if (it == _entities.end() || it->second.area >= _areaNames.size()) return "";
+    return _areaNames[it->second.area];
+}

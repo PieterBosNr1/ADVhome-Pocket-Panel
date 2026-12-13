@@ -19,6 +19,9 @@
 #include "AboutView.h"
 #include "HelpView.h"
 #include "NetworkView.h"
+#include "RoomsConfig.h"
+#include "RoomsView.h"
+#include "RoomsPortal.h"
 #include <Arduino.h>
 
 enum class AppState {
@@ -44,9 +47,12 @@ private:
     ConfigManager _config;
     EntityManager _entityManager;
     SetupPortal* _setupPortal = nullptr;
+    RoomsConfig _rooms;
+    RoomsPortal* _roomsPortal = nullptr;  // web editor, started once HA is connected
     HomeAssistantManager* _haManager = nullptr;
     
     TabController _tabController;
+    RoomsView* _roomsView = nullptr;
     DiagnosticView* _diagView = nullptr;
     EntitiesView* _entitiesView = nullptr;
     HomeView* _homeView = nullptr;

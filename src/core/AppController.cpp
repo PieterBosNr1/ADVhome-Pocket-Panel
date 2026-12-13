@@ -12,6 +12,7 @@ void AppController::begin() {
 
 
     _config.begin();
+    _rooms.begin();
     _wifi.begin();
     
     if (_config.hasWifiConfig()) {
@@ -33,6 +34,9 @@ void AppController::update() {
     
     if (_setupPortal) {
         _setupPortal->update();
+    }
+    if (_roomsPortal) {
+        _roomsPortal->update();
     }
     
     if (_haManager) {
@@ -288,10 +292,38 @@ void AppController::buildViews() {
         _haManager->callService(entity.domain, service, entityId);
     };
     
+    // What a room key does. Plain toggle where Home Assistant has one; scenes,
+    // scripts and buttons have no toggle, and sensors are display-only.
+    auto onRoomKey = [this, onToggle](const String& entityId) {
+        Entity entity = _entityManager.getEntity(entityId);
+        if (entity.id == "") return;
+        const String& d = entity.domain;
+        if (d == "scene" || d == "script") {
+            _haManager->callService(d, "turn_on", entityId);
+        } else if (d == "button") {
+            _haManager->callService(d, "press", entityId);
+        } else if (d == "automation") {
+            // Run the automation's actions; never enable/disable it.
+            _haManager->callService(d, "trigger", entityId);
+        } else if (d == "lock") {
+            _haManager->callService(d, entity.state == "locked" ? "unlock" : "lock", entityId);
+        } else if (d == "sensor" || d == "climate" || d == "alarm_control_panel") {
+            // Nothing sensible to do with one key press.
+        } else {
+            onToggle(entityId);
+        }
+        _redraw = true;
+    };
     auto onAdjust = [this](String entityId, int dir) {
         _haManager->adjustEntity(entityId, dir);
         _redraw = true;
     };
+
+    _roomsView = new RoomsView(_rooms, _entityManager, onRoomKey, [this]() -> String {
+        return String("http://") + _wifi.getIPAddress() + "/";
+    },
+    [onSelect](const String& id) { onSelect(id); },
+    [onAdjust](const String& id, int dir) { onAdjust(id, dir); });
     
     _entitiesView = new EntitiesView(_entityManager, _config, onSelect, onToggle, onAdjust);
     _homeView = new HomeView(_entityManager, _config, onSelect, onToggle, onAdjust);
@@ -394,6 +426,7 @@ void AppController::buildViews() {
     _menuView->addItem("Help & Shortcuts", _helpView);
     _menuView->addItem("About & License", _aboutView);
 
+    _tabController.addView(_roomsView, "Rooms");
     _tabController.addView(_homeView, "Home");
     _tabController.addView(_chatView, "Chat");
     _tabController.setViewVisible(_chatView, _config.getShowChat());
@@ -402,6 +435,13 @@ void AppController::buildViews() {
 }
 
 void AppController::updateHAConnected() {
+    // The setup portal has released port 80 by now, so the rooms editor can
+    // take it for as long as the app runs.
+    if (!_roomsPortal && !_setupPortal) {
+        _roomsPortal = new RoomsPortal(_rooms, _entityManager);
+        _roomsPortal->begin();
+    }
+
     bool isWifiDisc = !_wifi.isConnected();
     bool isHADisc = !isWifiDisc && (_haManager && !_haManager->isConnected() && !_haManager->isTtsTransitioning());
     bool isDisconnected = isWifiDisc || isHADisc;

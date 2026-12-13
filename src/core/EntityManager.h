@@ -5,6 +5,7 @@
 #include <math.h>
 #include <vector>
 #include <map>
+#include <set>
 
 // Climate/thermostat attributes (only populated for the climate domain).
 // NAN means the attribute was absent from the entity's state.
@@ -55,6 +56,7 @@ struct Entity {
     String state;
     String friendlyName;
     uint32_t lastUpdate = 0;
+    uint8_t area = 0xFF;  // index into EntityManager's area names; 0xFF = none
 };
 
 class EntityManager {
@@ -74,7 +76,24 @@ public:
 
     bool isSupportedDomain(const String& domain) const;
 
+    // Scripts with required fields can't be run with one key press. Filled
+    // from Home Assistant's service registry at boot; survives clear().
+    void clearNeedsInput() { _needsInput.clear(); }
+    void markNeedsInput(const String& id) { _needsInput.insert(id); }
+    bool needsInput(const String& id) const { return _needsInput.count(id) > 0; }
+    size_t needsInputCount() const { return _needsInput.size(); }
+
+    // Home Assistant areas, loaded at boot. Each entity stores a one-byte
+    // index into the name list, so the mapping costs almost no RAM.
+    void clearAreas();
+    int addArea(const String& name);           // index, or -1 when full
+    bool setEntityArea(const String& id, int area);
+    String areaOf(const String& id) const;
+    size_t areaCount() const { return _areaNames.size(); }
+
 private:
+    std::set<String> _needsInput;
+    std::vector<String> _areaNames;
     std::map<String, Entity> _entities;
     std::map<String, MediaPlayerState> _mediaStates;
     std::map<String, ClimateState> _climateStates;
